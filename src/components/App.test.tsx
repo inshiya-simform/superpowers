@@ -125,4 +125,43 @@ describe('App', () => {
     expect(await heading('Active (1)')).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /Netflix/ })).toBeInTheDocument()
   })
+
+  it('closes the edit form when its subscription is deleted', async () => {
+    const { user } = setup()
+    await addSub(user)
+    await user.click(await screen.findByRole('button', { name: 'Edit Netflix' }))
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Delete Netflix' }))
+    expect(await heading('Active (0)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('closes the edit form when its subscription is cancelled', async () => {
+    const { user } = setup()
+    await addSub(user)
+    await user.click(await screen.findByRole('button', { name: 'Edit Netflix' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel Netflix' }))
+    expect(await heading('Cancelled (1)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Name')).toBeNull()
+  })
+
+  it('hides Pause for a subscription starting in the future', async () => {
+    const { user } = setup()
+    await addSub(user, 'Future', '100', '2026-12-20')
+    expect(await heading('Active (1)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Future' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause Future' })).toBeNull()
+  })
+
+  it('shows a rejected action in an alert and keeps the form open', async () => {
+    const repo = new LocalStorageRepository(new MemoryStorage())
+    vi.spyOn(repo, 'save').mockRejectedValue(new Error('Disk full'))
+    const user = userEvent.setup()
+    render(<App repository={repo} today="2026-12-07" newId={() => 'id-1'} />)
+    await addSub(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Disk full')
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+  })
 })

@@ -13,8 +13,8 @@ interface Props {
   newId?: () => string
 }
 
-// `null` = closed, `'new'` = adding, otherwise the subscription being edited.
-type FormState = null | 'new' | Subscription
+// `null` = closed, `'new'` = adding, otherwise the id of the subscription being edited.
+type FormState = null | { id: string } | 'new'
 
 export function App({ repository, today, newId }: Props) {
   const { subscriptions, loading, add, edit, pause, resume, cancel, remove } = useSubscriptions(
@@ -25,7 +25,10 @@ export function App({ repository, today, newId }: Props) {
   const [form, setForm] = useState<FormState>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const editing = form !== null && form !== 'new' ? form : undefined
+  const found = form !== null && form !== 'new' ? subscriptions.find((s) => s.id === form.id) : undefined
+  const editing = found && found.status !== 'cancelled' ? found : undefined
+  // The edited subscription may disappear or be cancelled while the form is open: then close it.
+  const formOpen = form === 'new' || editing !== undefined
   const categories = [
     ...new Set(subscriptions.map((s) => s.category).filter((c): c is string => !!c)),
   ]
@@ -54,7 +57,7 @@ export function App({ repository, today, newId }: Props) {
   const actions = {
     onEdit: (s: Subscription) => {
       setError(null)
-      setForm(s)
+      setForm({ id: s.id })
     },
     onPause: (s: Subscription) => void run(() => pause(s.id)),
     onResume: (s: Subscription) => void run(() => resume(s.id)),
@@ -76,7 +79,7 @@ export function App({ repository, today, newId }: Props) {
         <>
           <Totals subscriptions={subscriptions} />
           <UpcomingList subscriptions={subscriptions} today={today} />
-          {form === null && (
+          {!formOpen && (
             <button
               type="button"
               onClick={() => {
@@ -87,7 +90,7 @@ export function App({ repository, today, newId }: Props) {
               Add subscription
             </button>
           )}
-          {form !== null && (
+          {formOpen && (
             <SubscriptionForm
               key={editing?.id ?? 'new'}
               initial={editing}
