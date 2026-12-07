@@ -33,11 +33,15 @@ export function createSubscription(draft: SubscriptionDraft, id: string): Subscr
   }
 }
 
+export function canPause(sub: Subscription, today: ISODate): boolean {
+  return sub.status === 'active' && sub.periodStart <= today
+}
+
 export function pauseSubscription(sub: Subscription, today: ISODate): Subscription {
   if (sub.status !== 'active') {
     throw new StatusTransitionError(`Cannot pause a ${sub.status} subscription`)
   }
-  if (sub.periodStart > today) {
+  if (!canPause(sub, today)) {
     throw new StatusTransitionError('Cannot pause a subscription that has not started yet')
   }
   return {

@@ -1,4 +1,4 @@
-import { lastStatusChange } from '../domain/status'
+import { canPause, lastStatusChange } from '../domain/status'
 import { nextRenewal } from '../domain/renewal'
 import type { ISODate, Status, Subscription } from '../domain/types'
 import { formatCycle, formatDate, formatINR } from '../format'
@@ -25,7 +25,11 @@ function capitalise(s: string): string {
 function sortSubs(status: Status, subs: Subscription[], today: ISODate): Subscription[] {
   if (status === 'active') {
     const key = (s: Subscription) => nextRenewal(s, today) ?? '9999-12-31'
-    return [...subs].sort((a, b) => key(a).localeCompare(key(b)))
+    return [...subs].sort((a, b) => {
+      const ka = key(a)
+      const kb = key(b)
+      return ka < kb ? -1 : ka > kb ? 1 : a.name.localeCompare(b.name)
+    })
   }
   return [...subs].sort((a, b) => lastStatusChange(b).localeCompare(lastStatusChange(a)))
 }
@@ -67,7 +71,7 @@ function Row({ sub, today, ...actions }: { sub: Subscription; today: ISODate } &
             Edit
           </button>
         )}
-        {sub.status === 'active' && sub.startDate <= today && (
+        {canPause(sub, today) && (
           <button type="button" aria-label={`Pause ${sub.name}`} onClick={() => actions.onPause(sub)}>
             Pause
           </button>

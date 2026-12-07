@@ -7,6 +7,7 @@ import {
   cancelSubscription,
   editSubscription,
   lastStatusChange,
+  canPause,
 } from './status'
 import { makeSub } from './testing/fixtures'
 import type { SubscriptionDraft } from './types'
@@ -120,5 +121,21 @@ describe('lastStatusChange', () => {
   it('returns the latest history date', () => {
     expect(lastStatusChange(pauseSubscription(active, '2026-03-01'))).toBe('2026-03-01')
     expect(lastStatusChange(active)).toBe('2026-01-15')
+  })
+})
+
+describe('canPause', () => {
+  it('is true for an active subscription whose period started before today', () => {
+    expect(canPause(makeSub({ periodStart: '2026-11-01' }), today)).toBe(true)
+  })
+  it('is true on the boundary periodStart === today', () => {
+    expect(canPause(makeSub({ periodStart: today }), today)).toBe(true)
+  })
+  it('is false when periodStart is in the future', () => {
+    expect(canPause(makeSub({ periodStart: '2026-12-08' }), today)).toBe(false)
+  })
+  it('is false when not active', () => {
+    expect(canPause(makeSub({ status: 'paused' }), today)).toBe(false)
+    expect(canPause(makeSub({ status: 'cancelled' }), today)).toBe(false)
   })
 })
