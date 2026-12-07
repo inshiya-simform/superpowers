@@ -80,4 +80,32 @@ describe('useSubscriptions', () => {
     await act(() => hook.result.current.cancel('id-1'))
     await expect(act(() => hook.result.current.pause('id-1'))).rejects.toThrow()
   })
+
+  it('applies actions fired without awaiting in between', async () => {
+    const { repo, hook } = await setup()
+    await act(async () => {
+      const { add, pause, cancel } = hook.result.current
+      await Promise.all([add(draft), pause('id-1'), cancel('id-1')])
+    })
+    expect(hook.result.current.subscriptions).toHaveLength(1)
+    expect(hook.result.current.subscriptions[0].status).toBe('cancelled')
+    const stored = await repo.list()
+    expect(stored[0].status).toBe('cancelled')
+    expect(stored[0].history.map((e) => e.type)).toEqual(['started', 'paused', 'cancelled'])
+  })
+
+  it('a failing queued action rejects without blocking later ones', async () => {
+    const { repo, hook } = await setup()
+    await act(() => hook.result.current.add(draft))
+    await act(async () => {
+      const { cancel, pause, remove } = hook.result.current
+      const first = cancel('id-1')
+      const failing = pause('id-1')
+      const later = remove('id-1')
+      await expect(failing).rejects.toThrow()
+      await Promise.all([first, later])
+    })
+    expect(hook.result.current.subscriptions).toEqual([])
+    expect(await repo.list()).toEqual([])
+  })
 })
