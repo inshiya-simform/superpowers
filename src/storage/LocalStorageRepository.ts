@@ -1,3 +1,4 @@
+import { MAX_EVERY } from '../domain/validation'
 import type { Subscription } from '../domain/types'
 import type { SubscriptionRepository } from './SubscriptionRepository'
 
@@ -6,6 +7,16 @@ const CORRUPT_KEY = `${STORAGE_KEY}:corrupt`
 
 const UNITS = ['week', 'month', 'year']
 const STATUSES = ['active', 'paused', 'cancelled']
+const EVENT_TYPES = ['started', 'paused', 'resumed', 'cancelled']
+
+function isStatusEvent(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.type === 'string' &&
+    EVENT_TYPES.includes(v.type) &&
+    typeof v.date === 'string'
+  )
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
@@ -24,10 +35,13 @@ function isSubscription(v: unknown): v is Subscription {
     typeof cycle.unit === 'string' &&
     UNITS.includes(cycle.unit) &&
     Number.isInteger(cycle.every) &&
-    (cycle.every as number) > 0 &&
+    (cycle.every as number) >= 1 &&
+    (cycle.every as number) <= MAX_EVERY &&
     typeof v.status === 'string' &&
     STATUSES.includes(v.status) &&
-    Array.isArray(v.history)
+    Array.isArray(v.history) &&
+    v.history.length > 0 &&
+    v.history.every(isStatusEvent)
   )
 }
 

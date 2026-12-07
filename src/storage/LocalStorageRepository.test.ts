@@ -72,6 +72,9 @@ describe('LocalStorageRepository', () => {
       ['unparseable JSON', '{not json'],
       ['wrong version', '{"version":2,"subscriptions":[]}'],
       ['bad item shape', '{"version":1,"subscriptions":[{"id":1}]}'],
+      ['every out of range', JSON.stringify({ version: 1, subscriptions: [makeSub({ cycle: { unit: 'year', every: 300000 } })] })],
+      ['empty history', JSON.stringify({ version: 1, subscriptions: [makeSub({ history: [] })] })],
+      ['malformed history entry', JSON.stringify({ version: 1, subscriptions: [makeSub({ history: [{ type: 'bogus', date: '2026-01-01' }] as never })] })],
     ])('backs up and starts empty for %s', async (_label, raw) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const storage = new MemoryStorage()

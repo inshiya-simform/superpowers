@@ -11,6 +11,8 @@ export interface SubscriptionFormValues {
   category: string
 }
 
+export const MAX_EVERY = 1000
+
 export type FormErrors = Partial<Record<keyof SubscriptionFormValues, string>>
 
 export type ValidationResult =
@@ -38,7 +40,7 @@ export function validateForm(
 
   const everyText = values.every.trim()
   const every = /^\d+$/.test(everyText) ? Number(everyText) : 0
-  if (every < 1) errors.every = 'Enter a whole number of 1 or more'
+  if (every < 1 || every > MAX_EVERY) errors.every = 'Enter a whole number from 1 to 1000'
 
   if (!isValidISODate(values.startDate)) {
     errors.startDate = 'Enter a valid start date'

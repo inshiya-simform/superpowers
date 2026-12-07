@@ -64,16 +64,20 @@ describe('validateForm', () => {
       errors: {
         name: 'Name is required',
         cost: 'Enter a cost greater than 0, up to 2 decimals',
-        every: 'Enter a whole number of 1 or more',
+        every: 'Enter a whole number from 1 to 1000',
         startDate: 'Enter a valid start date',
       },
     })
   })
 
-  it.each(['0', ''])('rejects every %j', (every) => {
+  it.each(['0', '', '1001', '300000'])('rejects every %j', (every) => {
     const result = validateForm({ ...good, every })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.errors.every).toBe('Enter a whole number of 1 or more')
+    if (!result.ok) expect(result.errors.every).toBe('Enter a whole number from 1 to 1000')
+  })
+
+  it('accepts every 1000', () => {
+    expect(validateForm({ ...good, every: '1000' }).ok).toBe(true)
   })
 
   it('rejects a start date after the first pause of existing', () => {
