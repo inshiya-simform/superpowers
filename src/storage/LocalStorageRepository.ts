@@ -1,0 +1,81 @@
+import type { Subscription } from '../domain/types'
+import type { SubscriptionRepository } from './SubscriptionRepository'
+
+export const STORAGE_KEY = 'subscription-tracker:v1'
+const CORRUPT_KEY = `${STORAGE_KEY}:corrupt`
+
+const UNITS = ['week', 'month', 'year']
+const STATUSES = ['active', 'paused', 'cancelled']
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null
+}
+
+function isSubscription(v: unknown): v is Subscription {
+  if (!isRecord(v)) return false
+  const cycle = v.cycle
+  return (
+    typeof v.id === 'string' &&
+    typeof v.name === 'string' &&
+    typeof v.startDate === 'string' &&
+    typeof v.periodStart === 'string' &&
+    typeof v.costPaise === 'number' &&
+    isRecord(cycle) &&
+    typeof cycle.unit === 'string' &&
+    UNITS.includes(cycle.unit) &&
+    Number.isInteger(cycle.every) &&
+    (cycle.every as number) > 0 &&
+    typeof v.status === 'string' &&
+    STATUSES.includes(v.status) &&
+    Array.isArray(v.history)
+  )
+}
+
+export class LocalStorageRepository implements SubscriptionRepository {
+  private storage: Storage
+
+  constructor(storage: Storage) {
+    this.storage = storage
+  }
+
+  async list(): Promise<Subscription[]> {
+    return this.read()
+  }
+
+  async save(sub: Subscription): Promise<void> {
+    const subs = this.read()
+    const i = subs.findIndex((s) => s.id === sub.id)
+    if (i >= 0) subs[i] = sub
+    else subs.push(sub)
+    this.write(subs)
+  }
+
+  async delete(id: string): Promise<void> {
+    this.write(this.read().filter((s) => s.id !== id))
+  }
+
+  private read(): Subscription[] {
+    const raw = this.storage.getItem(STORAGE_KEY)
+    if (raw === null) return []
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (
+        isRecord(parsed) &&
+        parsed.version === 1 &&
+        Array.isArray(parsed.subscriptions) &&
+        parsed.subscriptions.every(isSubscription)
+      ) {
+        return parsed.subscriptions
+      }
+    } catch {
+      // fall through to corrupt handling
+    }
+    this.storage.setItem(CORRUPT_KEY, raw)
+    console.warn(`Stored subscriptions were unreadable; backed up to "${CORRUPT_KEY}" and starting empty.`)
+    return []
+  }
+
+  private write(subs: Subscription[]): void {
+    this.storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, subscriptions: subs }))
+  }
+}
