@@ -17,3 +17,7 @@ Everything is stored in the browser's localStorage under the key `subscription-t
 
 - [Design spec](docs/superpowers/specs/2026-12-07-subscription-tracker-design.md)
 - [Implementation plan](docs/superpowers/plans/2026-12-07-subscription-tracker.md)
+
+## Screenshot
+<img width="1840" height="957" alt="image" src="https://github.com/user-attachments/assets/59e8303d-0e1b-4abb-8fb7-7e113cd049a6" />
+
