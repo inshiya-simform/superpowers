@@ -1,4 +1,4 @@
-import type { ISODate, Subscription, SubscriptionDraft } from './types'
+import type { ISODate, StatusEvent, Subscription, SubscriptionDraft } from './types'
 
 export class StatusTransitionError extends Error {
   constructor(message: string) {
@@ -70,11 +70,15 @@ export function cancelSubscription(sub: Subscription, today: ISODate): Subscript
   }
 }
 
+export function firstStatusStop(sub: Subscription): StatusEvent | undefined {
+  return sub.history.find((e) => e.type === 'paused' || e.type === 'cancelled')
+}
+
 export function editSubscription(sub: Subscription, draft: SubscriptionDraft): Subscription {
   if (sub.status === 'cancelled') {
     throw new StatusTransitionError('A cancelled subscription cannot be edited')
   }
-  const firstStop = sub.history.find((e) => e.type === 'paused' || e.type === 'cancelled')
+  const firstStop = firstStatusStop(sub)
   if (firstStop && draft.startDate > firstStop.date) {
     throw new StatusTransitionError(
       `Start date can't be after it was ${firstStop.type} on ${firstStop.date}`,
