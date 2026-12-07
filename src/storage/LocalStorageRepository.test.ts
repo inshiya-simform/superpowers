@@ -82,6 +82,34 @@ describe('LocalStorageRepository', () => {
       expect(warn).toHaveBeenCalledTimes(1)
     })
 
+    it('backs up a repeated read of the same corrupt value once, warning once', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const storage = new MemoryStorage()
+      storage.setItem(STORAGE_KEY, '{not json')
+      const repo = new LocalStorageRepository(storage)
+      await repo.list()
+      await repo.list()
+      expect(storage.getItem(CORRUPT_KEY)).toBe('{not json')
+      expect(storage.getItem(`${CORRUPT_KEY}:2`)).toBeNull()
+      expect(warn).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the original backup when a later, different corruption occurs', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const storage = new MemoryStorage()
+      storage.setItem(STORAGE_KEY, '{first')
+      const repo = new LocalStorageRepository(storage)
+      await repo.save(makeSub())
+      storage.setItem(STORAGE_KEY, '{second')
+      expect(await repo.list()).toEqual([])
+      storage.setItem(STORAGE_KEY, '{third')
+      expect(await repo.list()).toEqual([])
+      expect(storage.getItem(CORRUPT_KEY)).toBe('{first')
+      expect(storage.getItem(`${CORRUPT_KEY}:2`)).toBe('{second')
+      expect(storage.getItem(`${CORRUPT_KEY}:3`)).toBe('{third')
+      expect(warn).toHaveBeenCalledTimes(3)
+    })
+
     it('writes a valid store on save after recovery', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       const storage = new MemoryStorage()

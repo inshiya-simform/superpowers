@@ -70,9 +70,22 @@ export class LocalStorageRepository implements SubscriptionRepository {
     } catch {
       // fall through to corrupt handling
     }
-    this.storage.setItem(CORRUPT_KEY, raw)
-    console.warn(`Stored subscriptions were unreadable; backed up to "${CORRUPT_KEY}" and starting empty.`)
+    this.backUp(raw)
     return []
+  }
+
+  // Never overwrites an existing backup: a distinct corrupt value goes to the
+  // next free numbered key, and a value already backed up is not re-warned.
+  private backUp(raw: string): void {
+    let key = CORRUPT_KEY
+    for (let n = 2; ; n++) {
+      const existing = this.storage.getItem(key)
+      if (existing === raw) return
+      if (existing === null) break
+      key = `${CORRUPT_KEY}:${n}`
+    }
+    this.storage.setItem(key, raw)
+    console.warn(`Stored subscriptions were unreadable; backed up to "${key}" and starting empty.`)
   }
 
   private write(subs: Subscription[]): void {
